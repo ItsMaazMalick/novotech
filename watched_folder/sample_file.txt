@@ -1,0 +1,13 @@
+This is a sample file in the watched folder.
+The automation engine will process files dropped into this folder.
+
+You can:
+  - Add any text files here
+  - The file monitor will detect them instantly
+  - The file processor will count lines and generate a report
+  - You'll get an email notification
+
+Try it:
+  1. Start the engine: python main.py start
+  2. Drop a file into this watched_folder
+  3. Check your email!

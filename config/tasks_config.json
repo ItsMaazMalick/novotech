@@ -1,0 +1,74 @@
+{
+  "_comment": "This is the main configuration file for the Automation Engine.",
+  "_instructions": [
+    "Each item in 'tasks' is one automated task.",
+    "Set 'enabled': false to temporarily disable a task without deleting it.",
+    "Task types: email, file_processor, log_report, file_watch",
+    "Schedule types: interval (every X minutes), daily (at a specific time), file_watch, once"
+  ],
+
+  "tasks": [
+    {
+      "_comment": "TASK 1: Send a test email every 1 minute",
+      "name": "Heartbeat Email",
+      "type": "email",
+      "enabled": true,
+      "schedule": "interval",
+      "interval_minutes": 1,
+      "subject": "Automation Engine is Running",
+      "body": "This is an automated heartbeat notification. The automation engine is running correctly.",
+      "notify_on_complete": false,
+      "notify_on_failure": true
+    },
+
+    {
+      "_comment": "TASK 2: Send a daily summary email at 9:00 AM",
+      "name": "Daily Morning Report",
+      "type": "email",
+      "enabled": true,
+      "schedule": "daily",
+      "time": "09:00",
+      "subject": "Daily System Report",
+      "body": "Good morning! Here is your daily automation engine report. All systems are operational.",
+      "notify_on_complete": false,
+      "notify_on_failure": true
+    },
+
+    {
+      "_comment": "TASK 3: Process files in watched_folder every 2 minutes",
+      "name": "File Processor",
+      "type": "file_processor",
+      "enabled": true,
+      "schedule": "interval",
+      "interval_minutes": 2,
+      "watch_directory": "watched_folder",
+      "output_directory": "logs",
+      "notify_on_complete": true,
+      "notify_on_failure": true
+    },
+
+    {
+      "_comment": "TASK 4: Generate a log report every 30 minutes",
+      "name": "Log Report Generator",
+      "type": "log_report",
+      "enabled": true,
+      "schedule": "interval",
+      "interval_minutes": 30,
+      "log_file": "logs/automation.log",
+      "report_lines": 50,
+      "notify_on_complete": true,
+      "notify_on_failure": true
+    },
+
+    {
+      "_comment": "TASK 5: Watch a folder for new files and process them immediately",
+      "name": "Folder Watcher",
+      "type": "file_watch",
+      "enabled": true,
+      "schedule": "file_watch",
+      "watch_directory": "watched_folder",
+      "notify_on_complete": true,
+      "notify_on_failure": true
+    }
+  ]
+}

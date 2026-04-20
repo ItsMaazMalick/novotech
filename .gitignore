@@ -1,0 +1,24 @@
+# Python cache files (auto-generated, don't need to be shared)
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environment (your local Python environment)
+venv/
+env/
+.venv/
+
+# Environment variables — NEVER commit this file (contains passwords!)
+# .env
+
+# Log files (generated automatically)
+logs/*.log
+logs/file_report_*.txt
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/

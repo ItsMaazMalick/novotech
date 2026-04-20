@@ -1,0 +1,27 @@
+# ============================================================
+# REQUIREMENTS.TXT
+# ============================================================
+# This file lists all external Python libraries this project needs.
+#
+# To install everything at once, run:
+#   pip install -r requirements.txt
+#
+# Each library below has a comment explaining what it does.
+# ============================================================
+
+# schedule — simple task scheduling (run every X minutes, daily at time)
+# Used in: scheduler/task_scheduler.py
+schedule==1.2.2
+
+# watchdog — monitors folders for file changes in real time
+# Used in: monitor/file_monitor.py
+watchdog==4.0.1
+
+# python-dotenv — reads the .env file for email credentials
+# Used in: utils/email_sender.py
+python-dotenv==1.0.1
+
+# PyYAML — optional: allows using .yaml config files instead of .json
+# Used in: config/config_loader.py
+# (Optional — only needed if you want to use YAML config files)
+PyYAML==6.0.2
