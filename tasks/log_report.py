@@ -1,7 +1,7 @@
 import os
 from datetime import datetime
 from utils.logger import logger
-from utils.email_sender import send_email, send_task_failure_email
+from utils.email_sender import send_log_report_email, send_task_failure_email
 
 
 def run_log_report_task(task: dict) -> bool:
@@ -40,46 +40,17 @@ def run_log_report_task(task: dict) -> bool:
     recent_lines  = all_lines[-report_lines:] if total_lines > report_lines else all_lines
 
     if notify_complete:
-        subject = f"Log Report: {datetime.now().strftime('%Y-%m-%d %H:%M')}"
-
-        log_html = "".join([
-            f"<span style='color:{'red' if 'ERROR' in line else 'orange' if 'WARNING' in line else '#333'}'>"
-            f"{line.strip()}</span><br>"
-            for line in recent_lines
-        ])
-
-        body = f"""
-        <h3>Log File Summary</h3>
-        <table style="border-collapse: collapse; width: 100%;">
-            <tr style="background: #f4f4f4;">
-                <td style="padding: 8px; border: 1px solid #ddd;"><strong>Total log lines</strong></td>
-                <td style="padding: 8px; border: 1px solid #ddd;">{total_lines}</td>
-            </tr>
-            <tr>
-                <td style="padding: 8px; border: 1px solid #ddd;">INFO messages</td>
-                <td style="padding: 8px; border: 1px solid #ddd; color: green;">{info_count}</td>
-            </tr>
-            <tr style="background: #f4f4f4;">
-                <td style="padding: 8px; border: 1px solid #ddd;">WARNING messages</td>
-                <td style="padding: 8px; border: 1px solid #ddd; color: orange;">{warning_count}</td>
-            </tr>
-            <tr>
-                <td style="padding: 8px; border: 1px solid #ddd;">ERROR messages</td>
-                <td style="padding: 8px; border: 1px solid #ddd; color: red;">{error_count}</td>
-            </tr>
-        </table>
-        <br>
-        <h3>Last {len(recent_lines)} Log Lines:</h3>
-        <div style="background: #1e1e1e; color: #d4d4d4; padding: 15px;
-                    border-radius: 4px; font-family: monospace; font-size: 12px;">
-            {log_html}
-        </div>
-        """
-
-        success = send_email(subject=subject, body=body)
+        success = send_log_report_email(
+            task_name=task_name,
+            total_lines=total_lines,
+            info_count=info_count,
+            warning_count=warning_count,
+            error_count=error_count,
+            recent_lines=recent_lines,
+        )
 
         if success:
-            logger.info(f"Log report email sent. Lines: {total_lines}, Errors: {error_count}")
+            logger.info(f"Log report sent. Total: {total_lines}, Errors: {error_count}, Warnings: {warning_count}")
         else:
             logger.error(f"Failed to send log report email for task: '{task_name}'")
             return False

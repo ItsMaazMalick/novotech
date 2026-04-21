@@ -10,7 +10,10 @@
       "Bash(python3 main.py list)",
       "Bash(python3 main.py run \"File Processor\")",
       "Bash(python3 main.py logs -n 15)",
-      "Bash(python3 main.py test-email)"
+      "Bash(python3 main.py test-email)",
+      "Bash(python3 main.py run \"Heartbeat Email\")",
+      "Bash(python3 main.py run \"Log Report Generator\")",
+      "Bash(python3 -c ' *)"
     ]
   }
 }

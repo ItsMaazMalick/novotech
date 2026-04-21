@@ -1,7 +1,7 @@
 import os
 from datetime import datetime
 from utils.logger import logger
-from utils.email_sender import send_task_success_email, send_task_failure_email
+from utils.email_sender import send_task_success_email, send_task_failure_email, send_scheduled_email
 
 
 def run_file_processor_task(task: dict) -> bool:
@@ -56,15 +56,15 @@ def run_file_processor_task(task: dict) -> bool:
         logger.error(f"Could not write report: {e}")
 
     if notify_complete:
+        file_rows = "".join([
+            f"• {f['name']}  |  {f['size_bytes']} bytes  |  {f['line_count']} lines<br>"
+            for f in processed_files
+        ])
         details = (
-            f"Processed <strong>{len(processed_files)}</strong> file(s) "
-            f"from <code>{watch_dir}</code>.<br><br>"
-            f"<strong>Files processed:</strong><br>"
-            + "<br>".join([
-                f"• {f['name']} ({f['size_bytes']} bytes, {f['line_count']} lines)"
-                for f in processed_files
-            ])
-            + f"<br><br>Report saved to: <code>{report_filename}</code>"
+            f"Scanned <strong>{watch_dir}</strong> and processed "
+            f"<strong>{len(processed_files)}</strong> file(s).<br><br>"
+            f"<strong>Files Processed:</strong><br>{file_rows}<br>"
+            f"Report saved to: <code>{report_filename}</code>"
         )
         send_task_success_email(task_name, details)
 

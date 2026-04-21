@@ -3,8 +3,7 @@ import time
 import threading
 from datetime import datetime
 from utils.logger import logger
-from utils.email_sender import send_task_success_email, send_task_failure_email
-
+from utils.email_sender import send_file_event_email, send_task_failure_email
 
 try:
     from watchdog.observers import Observer
@@ -14,20 +13,36 @@ except ImportError:
     WATCHDOG_AVAILABLE = False
     logger.warning("watchdog library not installed. File monitoring will use polling mode.")
 
+DEBOUNCE_SECONDS = 3
+
 
 if WATCHDOG_AVAILABLE:
     class AutomationEventHandler(FileSystemEventHandler):
 
         def __init__(self, task: dict, notify: bool = True):
             super().__init__()
-            self.task      = task
-            self.notify    = notify
-            self.task_name = task.get("name", "File Watcher")
+            self.task        = task
+            self.notify      = notify
+            self.task_name   = task.get("name", "File Watcher")
+            self._last_event = {}
+            self._lock       = threading.Lock()
+
+        def _is_duplicate(self, file_path: str, event_type: str) -> bool:
+            key = f"{file_path}:{event_type}"
+            now = time.time()
+            with self._lock:
+                last = self._last_event.get(key, 0)
+                if now - last < DEBOUNCE_SECONDS:
+                    return True
+                self._last_event[key] = now
+            return False
 
         def on_created(self, event):
             if event.is_directory:
                 return
             filename = os.path.basename(event.src_path)
+            if self._is_duplicate(event.src_path, "created"):
+                return
             logger.info(f"[FILE MONITOR] New file detected: {filename}")
             self._handle_file_event("created", event.src_path, filename)
 
@@ -35,28 +50,45 @@ if WATCHDOG_AVAILABLE:
             if event.is_directory:
                 return
             filename = os.path.basename(event.src_path)
+            if self._is_duplicate(event.src_path, "modified"):
+                return
             logger.info(f"[FILE MONITOR] File modified: {filename}")
             self._handle_file_event("modified", event.src_path, filename)
 
+        def on_deleted(self, event):
+            if event.is_directory:
+                return
+            filename = os.path.basename(event.src_path)
+            if self._is_duplicate(event.src_path, "deleted"):
+                return
+            logger.info(f"[FILE MONITOR] File deleted: {filename}")
+            self._handle_file_event("deleted", event.src_path, filename)
+
         def _handle_file_event(self, event_type: str, file_path: str, filename: str):
             try:
-                file_size = os.path.getsize(file_path) if os.path.exists(file_path) else 0
-                timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
-                details = (
-                    f"A file was <strong>{event_type}</strong> in the watched folder.<br><br>"
-                    f"<strong>File Name:</strong> {filename}<br>"
-                    f"<strong>File Size:</strong> {file_size} bytes<br>"
-                    f"<strong>Event Time:</strong> {timestamp}<br>"
-                    f"<strong>Full Path:</strong> <code>{file_path}</code>"
-                )
+                if event_type != "deleted" and os.path.exists(file_path):
+                    file_size  = os.path.getsize(file_path)
+                    file_ext   = os.path.splitext(filename)[1] or "unknown"
+                    line_count = _count_lines(file_path)
+                else:
+                    file_size  = 0
+                    file_ext   = os.path.splitext(filename)[1] or "unknown"
+                    line_count = 0
 
                 if self.notify:
-                    send_task_success_email(task_name=self.task_name, details=details)
+                    send_file_event_email(
+                        task_name=self.task_name,
+                        event_type=event_type,
+                        filename=filename,
+                        file_path=file_path,
+                        file_size=file_size,
+                        file_ext=file_ext,
+                        line_count=line_count,
+                        watch_directory=self.task.get("watch_directory", "watched_folder"),
+                    )
 
                 logger.info(
-                    f"[FILE MONITOR] Processed event: {event_type} | "
-                    f"File: {filename} | Size: {file_size} bytes"
+                    f"[FILE MONITOR] Event: {event_type} | File: {filename} | Size: {file_size} bytes"
                 )
 
             except Exception as e:
@@ -64,6 +96,14 @@ if WATCHDOG_AVAILABLE:
                 logger.error(error_msg)
                 if self.notify:
                     send_task_failure_email(self.task_name, error_msg)
+
+
+def _count_lines(file_path: str) -> int:
+    try:
+        with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+            return len(f.readlines())
+    except Exception:
+        return 0
 
 
 class FileMonitor:
@@ -102,7 +142,7 @@ class FileMonitor:
             observer.schedule(event_handler, watch_path, recursive=False)
             observer.start()
             self.observers.append(observer)
-            logger.info(f"[FILE MONITOR] Watching folder: {watch_path} (task: '{task.get('name')}')")
+            logger.info(f"[FILE MONITOR] Watching: {watch_path} (task: '{task.get('name')}')")
         except Exception as e:
             logger.error(f"Failed to start file monitor for '{watch_path}': {e}")
 
@@ -111,6 +151,7 @@ class FileMonitor:
 
         def poll_directory():
             known_files = set(os.listdir(watch_path)) if os.path.exists(watch_path) else set()
+            known_mtimes = {}
             logger.info(f"[FILE MONITOR POLL] Watching: {watch_path}")
 
             while self.running:
@@ -122,12 +163,45 @@ class FileMonitor:
                     for filename in new_files:
                         file_path = os.path.join(watch_path, filename)
                         file_size = os.path.getsize(file_path) if os.path.exists(file_path) else 0
+                        line_count = _count_lines(file_path)
+                        file_ext = os.path.splitext(filename)[1] or "unknown"
                         logger.info(f"[FILE MONITOR POLL] New file: {filename}")
                         if notify:
-                            send_task_success_email(
+                            send_file_event_email(
                                 task_name=task_name,
-                                details=f"New file detected: {filename} ({file_size} bytes)"
+                                event_type="created",
+                                filename=filename,
+                                file_path=file_path,
+                                file_size=file_size,
+                                file_ext=file_ext,
+                                line_count=line_count,
+                                watch_directory=task.get("watch_directory", "watched_folder"),
                             )
+                        known_mtimes[filename] = os.path.getmtime(file_path) if os.path.exists(file_path) else 0
+
+                    for filename in current_files - new_files:
+                        file_path = os.path.join(watch_path, filename)
+                        if not os.path.exists(file_path):
+                            continue
+                        mtime = os.path.getmtime(file_path)
+                        if filename in known_mtimes and mtime != known_mtimes[filename]:
+                            file_size  = os.path.getsize(file_path)
+                            line_count = _count_lines(file_path)
+                            file_ext   = os.path.splitext(filename)[1] or "unknown"
+                            logger.info(f"[FILE MONITOR POLL] File modified: {filename}")
+                            if notify:
+                                send_file_event_email(
+                                    task_name=task_name,
+                                    event_type="modified",
+                                    filename=filename,
+                                    file_path=file_path,
+                                    file_size=file_size,
+                                    file_ext=file_ext,
+                                    line_count=line_count,
+                                    watch_directory=task.get("watch_directory", "watched_folder"),
+                                )
+                            known_mtimes[filename] = mtime
+
                     known_files = current_files
 
                 except Exception as e:

@@ -1,5 +1,6 @@
 This is a sample file in the watched folder.
 The automation engine will process files dropped into this folder.
+This is the new text i have added
 
 You can:
   - Add any text files here
